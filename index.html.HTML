@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operação PERSEU - Desafio de IA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chosen Palette: Warm Neutrals (Stone/Zinc) with Emerald, Amber, Blue, and Red strategic accents for missions -->
+    <!-- Application Structure Plan: A centralized learning dashboard structure. It uses a tabbed interface to separate the narrative context from the actionable missions and rules. The core interactive piece is the 'Missions Matrix', where students can click to drill down into specific tasks, view raw data, copy it for their AI prompts, and see initial data visualizations (like the Mission 1 status chart). This structure was chosen to prevent cognitive overload, guiding the student logically from 'Understanding the Problem' to 'Executing the Task'. -->
+    <!-- Visualization & Content Choices: Report Info: Mission 1 Data -> Goal: Inform about current data chaos -> Viz/Presentation Method: Donut Chart -> Interaction: Hover tooltips -> Justification: Quickly shows the proportion of delayed/pending vs paid items, highlighting the urgency of the problem. -> Library/Method: Chart.js (NO SVG/Mermaid). Story/Context -> Goal: Empathy/Understanding -> Presentation: Styled Persona Cards (HTML/CSS). -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 30vh;
+            min-height: 250px;
+            max-height: 350px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        body {
+            background-color: #fafaf9;
+            color: #292524;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        .mission-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .mission-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .tab-active {
+            border-bottom: 2px solid #059669;
+            color: #059669;
+            font-weight: 600;
+        }
+        .hidden-content {
+            display: none;
+        }
+
+        /* Animações PERSEU */
+        @keyframes rotating-planet {
+            0% {
+                transform: rotate(0deg) scale(1);
+            }
+            50% {
+                transform: rotate(180deg) scale(1.05);
+            }
+            100% {
+                transform: rotate(360deg) scale(1);
+            }
+        }
+
+        @keyframes rocket-landing {
+            0% {
+                transform: translate(0, -200px) rotate(45deg) scale(0.3);
+                opacity: 0;
+            }
+            20% {
+                opacity: 1;
+            }
+            80% {
+                opacity: 1;
+            }
+            100% {
+                transform: translate(80px, 0) rotate(0deg) scale(1);
+                opacity: 1;
+            }
+        }
+
+        @keyframes moon-glow {
+            0%, 100% {
+                filter: drop-shadow(0 0 5px rgba(255, 200, 0, 0.3));
+            }
+            50% {
+                filter: drop-shadow(0 0 15px rgba(255, 200, 0, 0.6));
+            }
+        }
+
+        .animated-planet {
+            display: inline-block;
+            animation: rotating-planet 8s linear infinite;
+            transform-origin: center;
+        }
+
+        .rocket-container {
+            position: relative;
+            display: inline-block;
+            margin-left: 20px;
+        }
+
+        .animated-rocket {
+            display: inline-block;
+            animation: rocket-landing 6s ease-in-out infinite;
+        }
+
+        .animated-moon {
+            display: inline-block;
+            animation: moon-glow 3s ease-in-out infinite;
+            filter: drop-shadow(0 0 8px rgba(192, 192, 192, 0.8));
+            color: #c0c0c0;
+        }
+
+        .space-decoration {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background-color: #ffd700;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% {
+                opacity: 0.3;
+            }
+            50% {
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="bg-stone-900 text-stone-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-bold tracking-tight text-emerald-400">🚀 Operação PERSEU</h1>
+                    <p class="mt-1 text-sm text-stone-400">Desafio Interativo de Inteligência Artificial (Brasil-Guiana)</p>
+                </div>
+                <div class="flex items-center space-x-12 relative">
+                    <div class="animated-planet text-5xl">🌎</div>
+                    <div class="rocket-container">
+                        <div class="animated-moon text-5xl">🌕</div>
+                        <div class="animated-rocket text-2xl absolute" style="top: 0; left: -60px;">🚀</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <nav class="bg-white border-b border-stone-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-8" id="nav-tabs">
+                <button onclick="switchTab('contexto')" id="tab-contexto" class="tab-active py-4 px-1 border-b-2 border-transparent text-sm font-medium text-stone-500 hover:text-stone-700 hover:border-stone-300">📖 Contexto & História</button>
+                <button onclick="switchTab('missoes')" id="tab-missoes" class="py-4 px-1 border-b-2 border-transparent text-sm font-medium text-stone-500 hover:text-stone-700 hover:border-stone-300">🎯 As 4 Missões</button>
+                <button onclick="switchTab('regras')" id="tab-regras" class="py-4 px-1 border-b-2 border-transparent text-sm font-medium text-stone-500 hover:text-stone-700 hover:border-stone-300">🏆 Regras do Jogo</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        
+        <section id="sec-contexto" class="space-y-8 block">
+            <div class="bg-white rounded-xl shadow-sm border border-stone-100 p-6 md:p-8">
+                <h2 class="text-2xl font-bold text-stone-800 mb-4">A História da PERSEU</h2>
+                <p class="text-stone-600 mb-4 leading-relaxed">
+                    Bem-vindo à <strong>PERSEU Construções e Suprimentos</strong>. Nascemos há 4 anos com um sonho ambicioso: ser o principal elo logístico entre o Norte do Brasil e o Caribe, com uma filial estratégica em <strong>Georgetown, na Guiana</strong>. O crescimento foi rápido, mas a organização ficou para trás. Hoje, vivemos um verdadeiro caos administrativo gerado por um choque cultural e tecnológico.
+                </p>
+                <p class="text-stone-600 leading-relaxed font-semibold">
+                    Para entender o problema, precisamos entender as pessoas:
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-amber-50 rounded-xl p-6 border border-amber-100">
+                    <div class="text-3xl mb-3">🕰️</div>
+                    <h3 class="text-lg font-bold text-amber-900 mb-2">A "Velha Guarda"</h3>
+                    <p class="text-sm text-amber-800">Profissionais (35-50 anos) que construíram a empresa no "fio do bigode". Hoje, se perdem em e-mails infinitos e processos manuais. Veem a IA com desconfiança e frustração.</p>
+                </div>
+                <div class="bg-blue-50 rounded-xl p-6 border border-blue-100">
+                    <div class="text-3xl mb-3">📱</div>
+                    <h3 class="text-lg font-bold text-blue-900 mb-2">Os "Nativos Rasos"</h3>
+                    <p class="text-sm text-blue-800">Jovens (18-28 anos) que dominam redes sociais, mas no trabalho usam a IA apenas como um "Google", entregando resultados genéricos que não resolvem os problemas reais da diretoria.</p>
+                </div>
+                <div class="bg-emerald-50 rounded-xl p-6 border border-emerald-200 ring-2 ring-emerald-500 ring-offset-2">
+                    <div class="text-3xl mb-3">🧑‍💻</div>
+                    <h3 class="text-lg font-bold text-emerald-900 mb-2">O Fator Paulo (Você)</h3>
+                    <p class="text-sm text-emerald-800">Jovem aprendiz de 23 anos. O único que usa a IA como <strong>Consultor Estratégico</strong>. Consegue entregar relatórios em 10 minutos. O objetivo dele (e o seu) é conquistar a vaga na filial da Guiana resolvendo os problemas abaixo.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="sec-missoes" class="space-y-8 hidden-content">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-stone-800">Painel de Missões</h2>
+                <p class="text-stone-600">Escolha uma frente de batalha. Clique no card para abrir os detalhes, acessar os dados brutos e iniciar a sua operação de salvamento da PERSEU.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="mission-grid">
+                
+                <div onclick="openMission('m1')" class="mission-card cursor-pointer bg-white rounded-xl shadow-sm border border-stone-200 p-6 border-l-4 border-l-blue-500 hover:bg-stone-50">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10 mb-3">Dados e Finanças</span>
+                            <h3 class="text-xl font-bold text-stone-900">Missão 1: Exterminador de Planilhas</h3>
+                            <p class="text-stone-600 mt-2 text-sm">O relatório de estoque e vendas é uma colcha de retalhos. Moedas trocadas e datas quebradas.</p>
+                        </div>
+                        <div class="text-3xl">📊</div>
+                    </div>
+                </div>
+
+                <div onclick="openMission('m2')" class="mission-card cursor-pointer bg-white rounded-xl shadow-sm border border-stone-200 p-6 border-l-4 border-l-emerald-500 hover:bg-stone-50">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20 mb-3">Comunicação Bilíngue</span>
+                            <h3 class="text-xl font-bold text-stone-900">Missão 2: Mestre das Mensagens</h3>
+                            <p class="text-stone-600 mt-2 text-sm">A comunicação com a Guiana colapsou após um e-mail grosseiro do gerente brasileiro.</p>
+                        </div>
+                        <div class="text-3xl">📩</div>
+                    </div>
+                </div>
+
+                <div onclick="openMission('m3')" class="mission-card cursor-pointer bg-white rounded-xl shadow-sm border border-stone-200 p-6 border-l-4 border-l-amber-500 hover:bg-stone-50">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="inline-flex items-center rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20 mb-3">Logística e Pedidos</span>
+                            <h3 class="text-xl font-bold text-stone-900">Missão 3: Arquiteto de Processos</h3>
+                            <p class="text-stone-600 mt-2 text-sm">Caminhões saindo vazios, pedidos perdidos e falta de processos organizados.</p>
+                        </div>
+                        <div class="text-3xl">📦</div>
+                    </div>
+                </div>
+
+                <div onclick="openMission('m4')" class="mission-card cursor-pointer bg-white rounded-xl shadow-sm border border-stone-200 p-6 border-l-4 border-l-red-500 hover:bg-stone-50">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="inline-flex items-center rounded-md bg-red-50 px-2 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/10 mb-3">Cultura e Treinamento</span>
+                            <h3 class="text-xl font-bold text-stone-900">Missão 4: Conciliador de Gerações</h3>
+                            <p class="text-stone-600 mt-2 text-sm">Velha guarda odeia IA, jovens usam mal. É preciso criar uma ponte cultural corporativa.</p>
+                        </div>
+                        <div class="text-3xl">🗣️</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="mission-detail-container" class="hidden-content bg-white rounded-xl shadow-lg border border-stone-200 p-6 md:p-8 mt-8">
+                <div class="flex justify-between items-center mb-6 pb-4 border-b border-stone-100">
+                    <h2 id="detail-title" class="text-2xl font-bold text-stone-800">Título da Missão</h2>
+                    <button onclick="closeMission()" class="text-stone-400 hover:text-stone-600 bg-stone-100 hover:bg-stone-200 rounded-full p-2">
+                        ✖ Fechar
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="space-y-6">
+                        <div>
+                            <h4 class="text-lg font-bold text-stone-800 mb-2 flex items-center">🚨 O Problema</h4>
+                            <p id="detail-problem" class="text-stone-600 p-4 bg-stone-50 rounded-lg border border-stone-100"></p>
+                        </div>
+                        
+                        <div>
+                            <h4 class="text-lg font-bold text-stone-800 mb-2 flex items-center">⚔️ O Desafio (Seu trabalho)</h4>
+                            <ul id="detail-challenge" class="list-disc list-inside text-stone-600 space-y-2 p-4 bg-stone-50 rounded-lg border border-stone-100">
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div id="data-section">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="text-lg font-bold text-stone-800">📄 Dados/Material Base</h4>
+                                <button onclick="copyData()" class="bg-stone-800 text-white px-3 py-1 text-sm rounded hover:bg-stone-700 transition">Copiar Dados</button>
+                            </div>
+                            <div class="bg-stone-900 text-green-400 p-4 rounded-lg overflow-x-auto text-sm font-mono whitespace-pre-wrap border border-stone-700" id="detail-data"></div>
+                        </div>
+
+                        <div id="chart-section" class="hidden-content mt-6 p-4 bg-white border border-stone-200 rounded-xl shadow-sm">
+                            <h4 class="text-center font-bold text-stone-700 mb-2">Status do Estoque (Caos Atual)</h4>
+                            <p class="text-xs text-center text-stone-500 mb-4">Muitos itens críticos estão pendentes, atrasados ou sem status.</p>
+                            <div class="chart-container">
+                                <canvas id="missionChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <section id="sec-regras" class="space-y-8 hidden-content">
+            <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6 md:p-8">
+                <div class="flex items-center mb-6">
+                    <div class="text-4xl mr-4">🏆</div>
+                    <h2 class="text-2xl font-bold text-stone-800">Regras do Jogo</h2>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="p-6 bg-stone-50 rounded-lg border border-stone-100">
+                        <div class="text-2xl mb-2">🤝</div>
+                        <h3 class="font-bold text-stone-800 mb-2">1. Trabalho em Grupo</h3>
+                        <p class="text-sm text-stone-600">Unam a criatividade dos mais novos com a visão crítica dos mais experientes do grupo. A solução precisa atender a todas as idades.</p>
+                    </div>
+                    <div class="p-6 bg-stone-50 rounded-lg border border-stone-100">
+                        <div class="text-2xl mb-2">⚙️</div>
+                        <h3 class="font-bold text-stone-800 mb-2">2. O Refino é Tudo</h3>
+                        <p class="text-sm text-stone-600">Não aceitem a primeira resposta da IA. Questionem o robô: "Isso está profissional o suficiente para a PERSEU?". Use o contexto da empresa nas suas perguntas.</p>
+                    </div>
+                    <div class="p-6 bg-stone-50 rounded-lg border border-stone-100">
+                        <div class="text-2xl mb-2">📝</div>
+                        <h3 class="font-bold text-stone-800 mb-2">3. Entrega Final</h3>
+                        <p class="text-sm text-stone-600">Vocês deverão entregar um documento final com as soluções da missão escolhida, provando que merecem a oportunidade na filial da Guiana.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const missionData = {
+            m1: {
+                title: "🟦 Missão 1: O Exterminador de Planilhas",
+                problem: "O relatório de estoque e vendas é uma colcha de retalhos. Existem erros de digitação, moedas trocadas (Real vs Dólar Guianense) e datas em três formatos diferentes.",
+                challenge: [
+                    "<strong>Padronização:</strong> Usar a IA para converter todas as datas para o formato DD/MM/AAAA.",
+                    "<strong>Conversão Monetária:</strong> Converter valores em GYD para BRL (Cotação: 1 BRL = 40 GYD).",
+                    "<strong>Inteligência:</strong> Criar uma tabela final organizada e sugerir uma fórmula de Excel que avise quando o status for 'Atrasado' ou 'Pendente'."
+                ],
+                dataRaw: `PRODUTO | DATA | VALOR | STATUS
+Cimento Nacional (Saco) | 10/05/2023 | R$ 55,00 | Pago
+Brita Tipo 1 (Tonelada) | 05-12-23 | 25.000 GYD | Pendente
+Areia Fina (M3) | 2023.08.15 | R$ 300,50 | ?
+Tubos PVC 100mm | 12/01/24 | 15.000 GYD | Pago
+Telha de Zinco | 2023-11-30 | R$ 120,00 | Pago
+Viga de Aço H | 02/02/2024 | 85.000 GYD | Atrasado
+Tinta Acrílica Branca | 15/05/23 | R$ 210,00 | Pendente
+Cabo Elétrico 10mm | 20-01-24 | 12.500 GYD | Pago
+Piso Cerâmico A | 2023.12.01 | R$ 45,00 | ?
+Porta de Madeira Luxo | 10/10/23 | 60.000 GYD | Pendente`,
+                showChart: true
+            },
+            m2: {
+                title: "🟩 Missão 2: O Mestre das Mensagens",
+                problem: "A comunicação com a Guiana está colapsando. O gerente brasileiro enviou uma resposta grosseira a um fornecedor internacional por pura frustração e falta de compreensão linguística.",
+                challenge: [
+                    "<strong>Tradução e Mediação:</strong> Traduzir o e-mail para o Seu Jorge, explicando o que é o 'bottleneck' e o 'sanitary permit' de forma simples.",
+                    "<strong>Diplomacia com IA:</strong> Redigir uma resposta profissional em inglês para o fornecedor, pedindo desculpas pelo mal-entendido e informando que a equipe está providenciando o documento.",
+                    "<strong>Template:</strong> Criar um modelo de e-mail padrão para futuras comunicações de 'Problemas na Fronteira'."
+                ],
+                dataRaw: `--- E-MAIL DO FORNECEDOR (GEORGETOWN) ---
+"Dear Perseu Team, we are facing a major bottleneck at the Lethem border crossing. The customs officials are requesting a specific sanitary permit for the timber shipment that was not included in the original folder. Without this, the truck stays grounded. Please advise."
+
+--- RESPOSTA DO GERENTE BRASILEIRO (SEU JORGE) ---
+"Eu não aguento mais esse povo pedindo papel. Já mandei tudo o que tinha. Se o caminhão não chegar amanhã, vou cancelar o contrato. Resolvam aí!"`,
+                showChart: false
+            },
+            m3: {
+                title: "🟨 Missão 3: O Arquiteto de Processos",
+                problem: "A logística é baseada em gritos e papéis perdidos. O caminhão para a Guiana sai de Boa Vista, mas muitas vezes chega na fronteira faltando itens porque o 'fluxo' não existe.",
+                challenge: [
+                    "<strong>Modelagem:</strong> Pedir para a IA criar um fluxo de trabalho de 6 etapas, do pedido à entrega internacional.",
+                    "<strong>Acessibilidade:</strong> Criar uma Checklist simplificada para o pessoal do estoque (que não gosta de tecnologia) usar no celular.",
+                    "<strong>Monitoramento:</strong> Sugerir como a IA pode ajudar a monitorar esses pedidos usando apenas o WhatsApp."
+                ],
+                dataRaw: `--- RELATO DO CAOS ---
+"O cliente liga pedindo cimento. O vendedor anota. O estoque separa, mas esquece de avisar o financeiro. O caminhoneiro chega, pega o que vê na frente e vai embora. Quando chega na Guiana, o cliente reclama que veio telha em vez de cimento."`,
+                showChart: false
+            },
+            m4: {
+                title: "🟥 Missão 4: O Conciliador de Gerações",
+                problem: "Há uma barreira invisível. Os mais velhos acham que a IA é 'trapaça' e os mais novos usam a IA tão mal que os resultados parecem robóticos e falsos.",
+                challenge: [
+                    "<strong>Manifesto PERSEU:</strong> Criar um guia de 1 página intitulado: 'IA na PERSEU: Nossa Nova Ferramenta, Não Nosso Substituto'.",
+                    "<strong>Diferenciação:</strong> Criar uma tabela comparativa: 'Como um jovem aprendiz comum usa a IA' vs 'Como o Paulo (Especialista) usa a IA'.",
+                    "<strong>Educação:</strong> Elaborar 3 'Prompts de Ouro' que ajudem o Seu Jorge (Gestor) a transformar seus áudios de reclamação em relatórios profissionais."
+                ],
+                dataRaw: `[Nenhum dado bruto específico para processar nesta missão. O foco é geração de conteúdo estratégico e de RH com base em todo o contexto da empresa fornecido na aba "Contexto & História". Copie a história da empresa e utilize como contexto para a IA.]`,
+                showChart: false
+            }
+        };
+
+        let currentChart = null;
+
+        function switchTab(tabId) {
+            document.getElementById('sec-contexto').classList.add('hidden-content');
+            document.getElementById('sec-contexto').classList.remove('block');
+            document.getElementById('sec-missoes').classList.add('hidden-content');
+            document.getElementById('sec-missoes').classList.remove('block');
+            document.getElementById('sec-regras').classList.add('hidden-content');
+            document.getElementById('sec-regras').classList.remove('block');
+
+            document.getElementById('tab-contexto').classList.remove('tab-active');
+            document.getElementById('tab-missoes').classList.remove('tab-active');
+            document.getElementById('tab-regras').classList.remove('tab-active');
+
+            document.getElementById('sec-' + tabId).classList.remove('hidden-content');
+            document.getElementById('sec-' + tabId).classList.add('block');
+            document.getElementById('tab-' + tabId).classList.add('tab-active');
+        }
+
+        function openMission(id) {
+            const data = missionData[id];
+            
+            document.getElementById('mission-detail-container').classList.remove('hidden-content');
+            
+            document.getElementById('detail-title').innerText = data.title;
+            document.getElementById('detail-problem').innerText = data.problem;
+            
+            const ul = document.getElementById('detail-challenge');
+            ul.innerHTML = '';
+            data.challenge.forEach(item => {
+                const li = document.createElement('li');
+                li.innerHTML = item;
+                ul.appendChild(li);
+            });
+
+            document.getElementById('detail-data').innerText = data.dataRaw;
+            document.getElementById('detail-data').setAttribute('data-raw', data.dataRaw);
+
+            if (data.showChart) {
+                document.getElementById('chart-section').classList.remove('hidden-content');
+                renderChart();
+            } else {
+                document.getElementById('chart-section').classList.add('hidden-content');
+                if (currentChart) {
+                    currentChart.destroy();
+                }
+            }
+
+            document.getElementById('mission-detail-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function closeMission() {
+            document.getElementById('mission-detail-container').classList.add('hidden-content');
+            if (currentChart) {
+                currentChart.destroy();
+            }
+        }
+
+        function copyData() {
+            const textToCopy = document.getElementById('detail-data').getAttribute('data-raw');
+            const tempTextArea = document.createElement("textarea");
+            tempTextArea.value = textToCopy;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            
+            try {
+                document.execCommand('copy');
+                alert("Dados copiados para a área de transferência! Cole na sua IA.");
+            } catch (err) {
+                alert("Falha ao copiar os dados.");
+            }
+            
+            document.body.removeChild(tempTextArea);
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('missionChart').getContext('2d');
+            
+            if (currentChart) {
+                currentChart.destroy();
+            }
+
+            currentChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pago (Resolvido)', 'Pendente (Risco)', 'Atrasado (Crítico)', 'Desconhecido (?)'],
+                    datasets: [{
+                        data: [4, 3, 1, 2],
+                        backgroundColor: [
+                            '#10b981', 
+                            '#f59e0b', 
+                            '#ef4444', 
+                            '#6b7280'  
+                        ],
+                        borderWidth: 1,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#444'
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed !== null) {
+                                        label += context.parsed + ' itens';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+    </script>
+</body>
+</html>
